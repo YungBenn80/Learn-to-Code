@@ -19,8 +19,8 @@
     "desktop:icon": "node scripts/generate-mac-icon.mjs",
     "desktop:dev": "ELECTRON_DEV_URL=http://localhost:3000 electron .",
     "desktop:start": "npm run build && electron .",
-    "dist:mac": "node scripts/generate-mac-icon.mjs && npm run build && electron-builder --mac dmg zip --publish never",
-    "release:mac": "node scripts/generate-mac-icon.mjs && npm run build && electron-builder --mac dmg zip --publish always"
+    "dist:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --publish never",
+    "release:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --publish always"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

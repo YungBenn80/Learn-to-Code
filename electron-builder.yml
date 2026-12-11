@@ -1,6 +1,7 @@
 appId: com.learntocode.desktop
 productName: Learn to Code
 copyright: Copyright © 2026 Learn to Code
+artifactName: "Learn-to-Code-${version}-${arch}.${ext}"
 directories:
   output: release
   buildResources: build
@@ -15,7 +16,7 @@ asar: true
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.png
-  hardenedRuntime: true
+  identity: null
   gatekeeperAssess: false
   target:
     - target: dmg
@@ -41,4 +42,6 @@ dmg:
       path: /Applications
 publish:
   provider: github
+  owner: YungBenn80
+  repo: Learn-to-Code
   releaseType: release

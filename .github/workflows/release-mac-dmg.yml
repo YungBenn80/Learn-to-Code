@@ -2,12 +2,14 @@ name: Build & Publish macOS DMG
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Optional semver override (e.g. 1.0.1) — leave blank to use package.json version'
+        description: 'Optional version override (e.g. 1.0.1) — leave blank to use package.json version'
         required: false
         default: ''
 
@@ -22,13 +24,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Apply optional release version
         if: ${{ inputs.release_version != '' }}
@@ -45,4 +47,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_OWNER: ${{ github.repository_owner }}
           GITHUB_REPO: ${{ github.event.repository.name }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          EP_GH_IGNORE_TIME: true
         run: npx electron-builder --mac dmg zip --publish always

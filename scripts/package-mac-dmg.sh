@@ -16,14 +16,14 @@ node scripts/generate-mac-icon.mjs
 
 echo "2/4 Installing dependencies if needed..."
 if [[ ! -d node_modules ]]; then
-  npm install
+  npm install --legacy-peer-deps
 fi
 
 echo "3/4 Building Learn to Code production bundle..."
 npm run build
 
 echo "4/4 Packaging macOS .dmg + auto-update .zip..."
-npx electron-builder --mac dmg zip --publish never
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --publish never
 
 echo ""
 echo "Done! Your installable macOS .dmg is ready in ./release/"
