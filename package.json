@@ -1,7 +1,7 @@
 {
   "name": "learn-to-code",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "An interactive, visual coding tutor for beginners to learn Python, JavaScript, Web basics, and AI supervision.",
   "main": "electron/main.cjs",
   "type": "module",
@@ -19,8 +19,8 @@
     "desktop:icon": "node scripts/generate-mac-icon.mjs",
     "desktop:dev": "ELECTRON_DEV_URL=http://localhost:3000 electron .",
     "desktop:start": "npm run build && electron .",
-    "dist:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --publish never",
-    "release:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --publish always"
+    "dist:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --arm64 --publish never",
+    "release:mac": "node scripts/generate-mac-icon.mjs && npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip --arm64 --publish always"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

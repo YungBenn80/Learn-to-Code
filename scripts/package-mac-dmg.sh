@@ -22,8 +22,8 @@ fi
 echo "3/4 Building Learn to Code production bundle..."
 npm run build
 
-echo "4/4 Packaging macOS .dmg + auto-update .zip..."
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --publish never
+echo "4/4 Packaging native Apple Silicon (arm64) macOS .dmg + auto-update .zip..."
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --arm64 --publish never
 
 echo ""
 echo "Done! Your installable macOS .dmg is ready in ./release/"
