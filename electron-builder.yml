@@ -1,17 +1,41 @@
 appId: com.learntocode.desktop
 productName: Learn to Code
 copyright: Copyright © 2026 Learn to Code
+compression: maximum
 artifactName: "Learn-to-Code-${version}-${arch}.${ext}"
 directories:
   output: release
   buildResources: build
 files:
   - dist/**/*
+  - "!dist/assets/aistudio/**"
   - electron/**/*
   - package.json
   - "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}"
   - "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}"
   - "!**/*.map"
+  - "!node_modules/vite/**"
+  - "!node_modules/@vitejs/**"
+  - "!node_modules/@tailwindcss/**"
+  - "!node_modules/@rolldown/**"
+  - "!node_modules/lightningcss/**"
+  - "!node_modules/eslint/**"
+  - "!node_modules/@eslint/**"
+  - "!node_modules/@typescript-eslint/**"
+  - "!node_modules/@firebase/**"
+  - "!node_modules/firebase/**"
+  - "!node_modules/antlr4/**"
+  - "!node_modules/lucide-react/**"
+  - "!node_modules/recharts/**"
+  - "!node_modules/jspdf/**"
+  - "!node_modules/motion/**"
+  - "!node_modules/framer-motion/**"
+  - "!node_modules/react/**"
+  - "!node_modules/react-dom/**"
+  - "!node_modules/react-is/**"
+  - "!node_modules/typescript/**"
+  - "!node_modules/esbuild/**"
+  - "!node_modules/tsx/**"
 asar: true
 mac:
   category: public.app-category.developer-tools
