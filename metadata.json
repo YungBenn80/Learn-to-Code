@@ -1,0 +1,6 @@
+{
+  "name": "Learn to Code",
+  "description": "Interactive bite-sized coding trainer covering Python, Dev Tools, HTML & CSS, JavaScript, React, Backend & APIs, Mobile, AI Skills, Bug Hunt, and Projects, with live code execution, Gemini AI tutor, and cloud progress sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

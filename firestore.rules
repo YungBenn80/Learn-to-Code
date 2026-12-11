@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'done',
+          'streak',
+          'lastAt',
+          'lastLessonId',
+          'introOpen',
+          'sandboxPy',
+          'sandboxJs',
+          'sandboxHtml',
+          'easterEggClicks',
+          'easterEggUnlocked',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'done',
+          'bookmarks',
+          'streak',
+          'lastAt',
+          'lastLessonId',
+          'introOpen',
+          'sandboxPy',
+          'sandboxJs',
+          'sandboxHtml',
+          'easterEggClicks',
+          'easterEggUnlocked',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.done is list
+        && data.done.size() <= 150
+        && (data.done.size() == 0 || (data.done[0] is string && data.done[0].size() <= 32))
+        && (!('bookmarks' in data) || (
+          data.bookmarks is list
+          && data.bookmarks.size() <= 150
+          && (data.bookmarks.size() == 0 || (data.bookmarks[0] is string && data.bookmarks[0].size() <= 32))
+        ))
+        && data.streak is int
+        && data.streak >= 0
+        && data.streak <= 10000
+        && (data.lastAt is int || data.lastAt is float)
+        && data.lastAt >= 0
+        && data.lastLessonId is string
+        && data.lastLessonId.size() <= 32
+        && data.lastLessonId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.introOpen is map
+        && data.introOpen.keys().size() <= 20
+        && data.sandboxPy is string
+        && data.sandboxPy.size() <= 10000
+        && data.sandboxJs is string
+        && data.sandboxJs.size() <= 10000
+        && data.sandboxHtml is string
+        && data.sandboxHtml.size() <= 10000
+        && data.easterEggClicks is int
+        && data.easterEggClicks >= 0
+        && data.easterEggClicks <= 10000
+        && data.easterEggUnlocked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: LessonProgress
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'lessonId',
+          'stepIndex',
+          'answers',
+          'completed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'lessonId',
+          'stepIndex',
+          'answers',
+          'completed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.lessonId is string
+        && data.lessonId.size() >= 1
+        && data.lessonId.size() <= 32
+        && data.lessonId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.lessonId == lessonId
+        && data.stepIndex is int
+        && data.stepIndex >= 0
+        && data.stepIndex <= 50
+        && data.answers is map
+        && data.answers.keys().size() <= 50
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['done', 'streak', 'lastAt', 'lastLessonId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['bookmarks', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['sandboxPy', 'sandboxJs', 'sandboxHtml', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['introOpen', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['easterEggClicks', 'easterEggUnlocked', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'done', 'bookmarks', 'streak', 'lastAt', 'lastLessonId', 'introOpen',
+            'sandboxPy', 'sandboxJs', 'sandboxHtml',
+            'easterEggClicks', 'easterEggUnlocked', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/lessonProgress/{lessonId}
+      match /lessonProgress/{lessonId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().lessonId == existing().lessonId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stepIndex', 'answers', 'completed', 'updatedAt'])
+            || (incoming().diff(existing()).affectedKeys().hasOnly(['stepIndex', 'answers', 'updatedAt']) && incoming().stepIndex == 0)
+          )
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isVerified()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

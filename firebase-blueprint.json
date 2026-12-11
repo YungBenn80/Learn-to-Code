@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner progress summary, rolling 24-hour streak state, UI preferences, and saved Sandbox code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this learner profile."
+        },
+        "done": {
+          "type": "array",
+          "description": "Ordered list of completed lesson IDs (bounded to 150 items)."
+        },
+        "bookmarks": {
+          "type": "array",
+          "description": "Ordered list of bookmarked/saved lesson IDs for quick review (bounded to 150 items)."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Active rolling 24-hour completion streak count."
+        },
+        "lastAt": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp of the most recent completed lesson."
+        },
+        "lastLessonId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "ID of the last opened lesson for one-click resume."
+        },
+        "introOpen": {
+          "type": "object",
+          "description": "Map of course tab IDs to boolean indicating expanded About cards."
+        },
+        "sandboxPy": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Saved Python code draft in the Sandbox."
+        },
+        "sandboxJs": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Saved JavaScript code draft in the Sandbox."
+        },
+        "sandboxHtml": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Saved HTML/CSS draft in the Sandbox."
+        },
+        "easterEggClicks": {
+          "type": "integer",
+          "description": "Total clicks on the brand logo easter egg."
+        },
+        "easterEggUnlocked": {
+          "type": "boolean",
+          "description": "Whether the 5-click logo easter egg achievement is unlocked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "done",
+        "streak",
+        "lastAt",
+        "lastLessonId",
+        "introOpen",
+        "sandboxPy",
+        "sandboxJs",
+        "sandboxHtml",
+        "easterEggClicks",
+        "easterEggUnlocked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-lesson resume index and saved step answers for a learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this lesson record."
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Course lesson ID matching the document ID."
+        },
+        "stepIndex": {
+          "type": "integer",
+          "description": "Current step index (0-based) for resuming mid-lesson."
+        },
+        "answers": {
+          "type": "object",
+          "description": "Map of step index string to saved answer object ({ ok, code, value, skipped })."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether this lesson has been completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lesson progress doc was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last step save."
+        }
+      },
+      "required": [
+        "ownerId",
+        "lessonId",
+        "stepIndex",
+        "answers",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private learner profile document storing streak, completed lesson IDs, About card states, and Sandbox drafts."
+    },
+    "/users/{userId}/lessonProgress/{lessonId}": {
+      "schema": {
+        "$ref": "#/entities/LessonProgress"
+      },
+      "description": "Private subcollection storing per-lesson resume step index and saved answers."
+    }
+  }
+}
