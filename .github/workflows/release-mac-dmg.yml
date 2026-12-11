@@ -42,11 +42,43 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Package & Publish macOS DMG + Auto-Update ZIP to GitHub Releases
+      - name: Package macOS DMG, Auto-Update ZIP, and latest-mac.yml
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --mac dmg zip --publish never
+
+      - name: List generated release files
+        run: ls -lh release/
+
+      - name: Upload DMG build artifacts to workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: learn-to-code-macos-dmg
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/latest-mac.yml
+          if-no-files-found: error
+
+      - name: Publish macOS DMG & Auto-Update files to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_OWNER: ${{ github.repository_owner }}
-          GITHUB_REPO: ${{ github.event.repository.name }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-          EP_GH_IGNORE_TIME: true
-        run: npx electron-builder --mac dmg zip --publish always
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+          shopt -s nullglob
+          ASSETS=(release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "No release assets found in release/"
+            exit 1
+          fi
+          echo "Publishing ${#ASSETS[@]} assets to GitHub Release ${TAG}..."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --target "$GITHUB_SHA" \
+              --title "Learn to Code ${TAG}" \
+              --notes "macOS desktop release of Learn to Code (${TAG}) with direct GitHub Releases auto-updating."
+          fi
