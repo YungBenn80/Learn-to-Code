@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Cloud, LogIn, LogOut, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, Cloud, ExternalLink, LogIn, LogOut, RefreshCw, Trash2, X } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import { COURSES } from '../data/curriculumMeta';
 import { ALL_LESSONS } from '../data/lessons';
+import type { DesktopRepoConfig, DesktopUpdateStatus } from '../types/desktop';
 import { ThemeSwitch } from './ThemeSwitch';
 
 interface SettingsModalProps {
@@ -27,6 +28,31 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   const [confirmReset, setConfirmReset] = useState(false);
   const [authError, setAuthError] = useState('');
+  const isDesktopApp = Boolean(window.desktopUpdater?.isDesktop);
+  const [desktopVersion, setDesktopVersion] = useState<string>('');
+  const [desktopRepo, setDesktopRepo] = useState<DesktopRepoConfig | null>(null);
+  const [updateState, setUpdateState] = useState<DesktopUpdateStatus>({ status: 'idle' });
+
+  useEffect(() => {
+    const bridge = window.desktopUpdater;
+    if (!open || !bridge?.isDesktop) return;
+
+    let active = true;
+    void bridge.getAppVersion().then((v) => {
+      if (active) setDesktopVersion(v);
+    });
+    void bridge.getRepoConfig().then((cfg) => {
+      if (active) setDesktopRepo(cfg);
+    });
+
+    const unsub = bridge.onUpdateStatus((payload) => {
+      if (active) setUpdateState(payload);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [open]);
 
   const handleSignIn = async () => {
     setAuthError('');
@@ -65,7 +91,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 390, damping: 28 }}
-            className="relative z-10 w-full max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-md max-h-[90vh] flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between bg-[var(--surface-2)]">
               <h2 className="text-sm font-bold text-[var(--ink)]">Settings & Cloud Sync</h2>
@@ -79,7 +105,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               </button>
             </div>
 
-            <div className="p-5 space-y-5 text-sm">
+            <div className="p-5 space-y-5 text-sm overflow-y-auto">
               {/* Cloud Sync Section */}
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
@@ -185,6 +211,87 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   />
                 </button>
               </div>
+
+              {/* macOS Desktop App & GitHub Releases Auto-Update (Electron only) */}
+              {isDesktopApp && (
+                <div className="pt-3.5 border-t border-[var(--line-subtle)] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+                      <RefreshCw className="w-3.5 h-3.5 text-[var(--sky)]" />
+                      Desktop Updates (GitHub)
+                    </div>
+                    {desktopVersion && (
+                      <span className="text-[11px] font-code text-[var(--muted)]">
+                        v{desktopVersion}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2.5">
+                    <p className="text-xs text-[var(--dim)] m-0 leading-relaxed">
+                      {updateState.message ||
+                        'Pulls the latest macOS release directly from GitHub. You can also trigger this anytime from the top-left menu bar (Learn to Code → Check for Updates…).'}
+                    </p>
+
+                    {updateState.status === 'downloading' && (
+                      <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                        <motion.div
+                          className="h-full rounded-full progress-fill-live"
+                          animate={{
+                            width: `${Math.max(0, Math.min(100, Math.round(updateState.percent ?? 0)))}%`,
+                          }}
+                          transition={{ duration: 0.2 }}
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {updateState.status === 'available' ? (
+                        <button
+                          type="button"
+                          onClick={() => void window.desktopUpdater?.downloadUpdate()}
+                          className="btn-primary text-xs py-1.5 px-3"
+                        >
+                          <ArrowDownToLine className="w-3.5 h-3.5" />
+                          Download v{updateState.version ?? 'latest'}
+                        </button>
+                      ) : updateState.status === 'downloaded' ? (
+                        <button
+                          type="button"
+                          onClick={() => void window.desktopUpdater?.installUpdate()}
+                          className="btn-primary text-xs py-1.5 px-3"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Restart &amp; Install
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={updateState.status === 'checking' || updateState.status === 'downloading'}
+                          onClick={() => void window.desktopUpdater?.checkForUpdates()}
+                          className="btn-flat text-xs py-1.5 px-3 disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${updateState.status === 'checking' ? 'animate-spin' : ''}`}
+                          />
+                          {updateState.status === 'checking' ? 'Checking…' : 'Check for Updates'}
+                        </button>
+                      )}
+
+                      {desktopRepo?.configured && (
+                        <button
+                          type="button"
+                          onClick={() => void window.desktopUpdater?.openReleasesPage()}
+                          className="btn-flat text-xs py-1.5 px-2.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Releases
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Honest Scope Note */}
               <div className="pt-3.5 border-t border-[var(--line-subtle)] text-xs text-[var(--dim)] leading-relaxed">

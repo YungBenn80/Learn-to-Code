@@ -1,0 +1,48 @@
+name: Build & Publish macOS DMG
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Optional semver override (e.g. 1.0.1) — leave blank to use package.json version'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-dmg:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Apply optional release version
+        if: ${{ inputs.release_version != '' }}
+        run: npm version "${{ inputs.release_version }}" --no-git-tag-version
+
+      - name: Generate macOS app icon
+        run: node scripts/generate-mac-icon.mjs
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Package & Publish macOS DMG + Auto-Update ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO: ${{ github.event.repository.name }}
+        run: npx electron-builder --mac dmg zip --publish always

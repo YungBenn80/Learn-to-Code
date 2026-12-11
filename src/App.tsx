@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { MessageSquare, Search, X } from 'lucide-react';
+import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 import { EasterEggOverlay, type EasterEggEvent } from './components/EasterEggOverlay';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
@@ -139,6 +140,13 @@ function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [settingsOpen, tutorOpen, eggEvent]);
+
+  // Listen for macOS top-left menu bar "Learn to Code → Settings… (Cmd+,)"
+  useEffect(() => {
+    const bridge = window.desktopUpdater;
+    if (!bridge?.isDesktop) return;
+    return bridge.onOpenSettings(() => setSettingsOpen(true));
+  }, []);
 
   const handleSelectTab = (tab: TabId) => {
     setActiveTab(tab);
@@ -489,6 +497,9 @@ function AppShell() {
 
         {/* Settings & Cloud Sync Modal */}
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
+        {/* macOS Desktop GitHub Releases Auto-Update Banner */}
+        <DesktopUpdateBanner />
       </div>
     </MotionConfig>
   );

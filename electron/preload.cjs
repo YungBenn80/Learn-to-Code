@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+/**
+ * Strict, minimal IPC bridge exposed to the renderer process.
+ * Never exposes raw ipcRenderer or Node APIs.
+ */
+contextBridge.exposeInMainWorld('desktopUpdater', {
+  isDesktop: true,
+  platform: process.platform,
+  getAppVersion: () => ipcRenderer.invoke('desktop:get-version'),
+  getRepoConfig: () => ipcRenderer.invoke('desktop:get-repo-config'),
+  checkForUpdates: () => ipcRenderer.invoke('desktop:check-for-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('desktop:download-update'),
+  installUpdate: () => ipcRenderer.invoke('desktop:install-update'),
+  openReleasesPage: () => ipcRenderer.invoke('desktop:open-releases-page'),
+  onUpdateStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('desktop:update-status', listener);
+    return () => ipcRenderer.removeListener('desktop:update-status', listener);
+  },
+  onOpenSettings: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = () => callback();
+    ipcRenderer.on('desktop:open-settings', listener);
+    return () => ipcRenderer.removeListener('desktop:open-settings', listener);
+  },
+});
