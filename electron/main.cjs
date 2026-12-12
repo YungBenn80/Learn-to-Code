@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { startDesktopServer } = require('./localServer.cjs');
 const { createLocalProgressStore } = require('./localStore.cjs');
+const { createMacGithubUpdater } = require('./macUpdater.cjs');
 
 const APP_NAME = 'Learn to Code';
 app.setName(APP_NAME);
@@ -12,12 +13,25 @@ let mainWindow = null;
 let localServer = null;
 let localOrigin = null;
 let progressStore = null;
+let macUpdater = null;
 
 function getProgressStore() {
   if (!progressStore) {
     progressStore = createLocalProgressStore(app.getPath('userData'));
   }
   return progressStore;
+}
+
+async function closeLocalServerSafely() {
+  if (localServer) {
+    const srv = localServer;
+    localServer = null;
+    try {
+      await srv.close();
+    } catch {
+      // ignore close errors during shutdown
+    }
+  }
 }
 let manualCheckInFlight = false;
 let lastUpdateState = {
@@ -88,6 +102,17 @@ function broadcastUpdateStatus(next) {
 }
 
 function configureAutoUpdater() {
+  if (process.platform === 'darwin') {
+    macUpdater = createMacGithubUpdater({
+      appName: APP_NAME,
+      getMainWindow: () => mainWindow,
+      getRepoConfig: resolveGitHubRepo,
+      onStatusChange: broadcastUpdateStatus,
+      beforeExit: closeLocalServerSafely,
+    });
+    return;
+  }
+
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
@@ -243,6 +268,10 @@ function configureAutoUpdater() {
 }
 
 async function triggerCheckForUpdates({ manual = false } = {}) {
+  if (macUpdater) {
+    return macUpdater.checkForUpdates({ manual });
+  }
+
   const repoInfo = resolveGitHubRepo();
   if (!app.isPackaged) {
     const msg =
@@ -289,6 +318,10 @@ async function triggerCheckForUpdates({ manual = false } = {}) {
 }
 
 async function triggerDownloadUpdate() {
+  if (macUpdater) {
+    return macUpdater.downloadUpdate();
+  }
+
   try {
     broadcastUpdateStatus({
       status: 'downloading',
@@ -484,7 +517,10 @@ ipcMain.handle('desktop:get-version', () => app.getVersion());
 ipcMain.handle('desktop:get-repo-config', () => resolveGitHubRepo());
 ipcMain.handle('desktop:check-for-updates', () => triggerCheckForUpdates({ manual: true }));
 ipcMain.handle('desktop:download-update', () => triggerDownloadUpdate());
-ipcMain.handle('desktop:install-update', () => {
+ipcMain.handle('desktop:install-update', async () => {
+  if (macUpdater) {
+    return macUpdater.installUpdate({ relaunch: true });
+  }
   autoUpdater.quitAndInstall();
 });
 ipcMain.handle('desktop:open-releases-page', async () => {
@@ -581,9 +617,11 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', async () => {
-  if (localServer) {
-    const srv = localServer;
-    localServer = null;
-    await srv.close();
+  await closeLocalServerSafely();
+});
+
+app.on('will-quit', () => {
+  if (macUpdater) {
+    macUpdater.applyPendingOnQuit();
   }
 });
