@@ -412,25 +412,23 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
         });
         createdLessonDocsRef.current = existingSet;
 
-        // Merge local guest progress with remote without losing any completed lessons or bookmarks
+        // Local-first merge: local progress always takes priority over cloud on conflict,
+        // while preserving any additional completed lessons or bookmarks stored in cloud.
         const remoteDone: string[] = Array.isArray(remote.done)
           ? remote.done.filter((id: unknown): id is string => typeof id === 'string' && VALID_LESSON_IDS.has(id))
           : [];
-        const mergedDone = Array.from(new Set([...remoteDone, ...local.done]));
+        const mergedDone = Array.from(new Set([...local.done, ...remoteDone]));
 
         const remoteBookmarks: string[] = Array.isArray(remote.bookmarks)
           ? remote.bookmarks.filter((id: unknown): id is string => typeof id === 'string' && VALID_LESSON_IDS.has(id))
           : [];
-        const mergedBookmarks = Array.from(new Set([...remoteBookmarks, ...local.bookmarks])).slice(0, 150);
+        const mergedBookmarks = Array.from(new Set([...local.bookmarks, ...remoteBookmarks])).slice(0, 150);
 
         const remoteLastAt = typeof remote.lastAt === 'number' ? remote.lastAt : 0;
-        const useLocalStreak = local.lastAt > remoteLastAt;
-        const mergedLastAt = Math.max(remoteLastAt, local.lastAt);
-        const rawStreak = useLocalStreak
-          ? local.streak
-          : typeof remote.streak === 'number'
-            ? remote.streak
-            : 0;
+        const remoteStreak = typeof remote.streak === 'number' ? remote.streak : 0;
+        const useLocalStreak = local.lastAt >= remoteLastAt || local.streak >= remoteStreak;
+        const mergedLastAt = Math.max(local.lastAt, remoteLastAt);
+        const rawStreak = useLocalStreak ? local.streak : remoteStreak;
 
         const mergedLessons: Record<string, LessonProgressRecord> = { ...remoteLessons };
         const localLessonsToUpload: [string, LessonProgressRecord][] = [];
@@ -441,21 +439,33 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
             mergedLessons[lid] = lrec;
             localLessonsToUpload.push([lid, lrec]);
           } else {
+            // Local answers override cloud answers for the same step
             const combinedAnswers = { ...rrec.answers, ...lrec.answers };
-            const combinedCompleted = rrec.completed || lrec.completed;
+            const combinedCompleted = lrec.completed || rrec.completed;
+            const localHasSteps = Object.keys(lrec.answers).length > 0 || lrec.stepIndex > 0 || lrec.completed;
+            const preferredStepIndex = localHasSteps ? lrec.stepIndex : Math.max(lrec.stepIndex, rrec.stepIndex);
+            const mergedRec: LessonProgressRecord = {
+              stepIndex: preferredStepIndex,
+              answers: combinedAnswers,
+              completed: combinedCompleted,
+            };
+            mergedLessons[lid] = mergedRec;
+            const answersChanged = JSON.stringify(combinedAnswers) !== JSON.stringify(rrec.answers);
             if (
-              Object.keys(combinedAnswers).length > Object.keys(rrec.answers).length ||
-              combinedCompleted !== rrec.completed
+              answersChanged ||
+              combinedCompleted !== rrec.completed ||
+              preferredStepIndex !== rrec.stepIndex
             ) {
-              mergedLessons[lid] = {
-                stepIndex: Math.max(rrec.stepIndex, lrec.stepIndex),
-                answers: combinedAnswers,
-                completed: combinedCompleted,
-              };
-              localLessonsToUpload.push([lid, mergedLessons[lid]]);
+              localLessonsToUpload.push([lid, mergedRec]);
             }
           }
         }
+
+        const pickSandbox = (localCode: string, remoteCode: unknown, fallbackDefault: string) => {
+          if (localCode && localCode !== fallbackDefault) return localCode;
+          if (typeof remoteCode === 'string' && remoteCode.trim()) return remoteCode;
+          return localCode;
+        };
 
         const mergedState = applyStreakWindow({
           done: mergedDone,
@@ -463,31 +473,36 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
           streak: rawStreak,
           lastAt: mergedLastAt,
           lastLessonId:
-            (typeof remote.lastLessonId === 'string' && remote.lastLessonId) || local.lastLessonId || '',
+            local.lastLessonId || (typeof remote.lastLessonId === 'string' && remote.lastLessonId) || '',
           introOpen: {
             ...(remote.introOpen && typeof remote.introOpen === 'object' ? remote.introOpen : {}),
             ...local.introOpen,
           },
-          sandboxPy: typeof remote.sandboxPy === 'string' ? remote.sandboxPy : local.sandboxPy,
-          sandboxJs: typeof remote.sandboxJs === 'string' ? remote.sandboxJs : local.sandboxJs,
-          sandboxHtml: typeof remote.sandboxHtml === 'string' ? remote.sandboxHtml : local.sandboxHtml,
+          sandboxPy: pickSandbox(local.sandboxPy, remote.sandboxPy, DEFAULT_SANDBOX.py),
+          sandboxJs: pickSandbox(local.sandboxJs, remote.sandboxJs, DEFAULT_SANDBOX.js),
+          sandboxHtml: pickSandbox(local.sandboxHtml, remote.sandboxHtml, DEFAULT_SANDBOX.html),
           easterEggClicks: Math.max(
-            typeof remote.easterEggClicks === 'number' ? remote.easterEggClicks : 0,
             local.easterEggClicks,
+            typeof remote.easterEggClicks === 'number' ? remote.easterEggClicks : 0,
           ),
-          easterEggUnlocked: Boolean(remote.easterEggUnlocked) || local.easterEggUnlocked,
+          easterEggUnlocked: local.easterEggUnlocked || Boolean(remote.easterEggUnlocked),
           lessons: mergedLessons,
         });
 
         setProgress(mergedState);
         saveLocalState(mergedState);
 
-        // Push merged summary back only if guest had new items
-        if (
+        // Push local-prioritized state up to cloud whenever local has newer or extra progress
+        const localDiffersFromRemote =
           mergedDone.length > remoteDone.length ||
           mergedBookmarks.length > remoteBookmarks.length ||
-          local.lastAt > remoteLastAt
-        ) {
+          local.lastAt > remoteLastAt ||
+          (Boolean(local.lastLessonId) && local.lastLessonId !== remote.lastLessonId) ||
+          mergedState.sandboxPy !== remote.sandboxPy ||
+          mergedState.sandboxJs !== remote.sandboxJs ||
+          mergedState.sandboxHtml !== remote.sandboxHtml;
+
+        if (localDiffersFromRemote) {
           await ensureProfileDoc(uid, mergedState);
         }
         for (const [lid, rec] of localLessonsToUpload) {

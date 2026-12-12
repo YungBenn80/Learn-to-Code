@@ -37,8 +37,20 @@ export interface DesktopUpdaterBridge {
   onOpenSettings: (callback: () => void) => () => void;
 }
 
+export interface DesktopStorageBridge {
+  isDiskBacked: boolean;
+  readAllSync: () => Record<string, string>;
+  setItemSync: (key: string, value: string) => boolean;
+  removeItemSync: (key: string) => boolean;
+  flushSync: (snapshot: Record<string, string>) => boolean;
+  replaceAllSync: (snapshot: Record<string, string>) => boolean;
+  getStorageInfo: () => Promise<{ filePath: string; dirPath: string }>;
+  revealInFinder: () => Promise<void>;
+}
+
 declare global {
   interface Window {
     desktopUpdater?: DesktopUpdaterBridge;
+    desktopStorage?: DesktopStorageBridge;
   }
 }

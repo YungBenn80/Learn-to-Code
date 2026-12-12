@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDownToLine, Cloud, ExternalLink, LogIn, LogOut, RefreshCw, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, Cloud, ExternalLink, FolderOpen, HardDrive, LogIn, LogOut, RefreshCw, Trash2, X } from 'lucide-react';
 import { useProgress } from '../context/ProgressContext';
 import { COURSES } from '../data/curriculumMeta';
 import { ALL_LESSONS } from '../data/lessons';
@@ -106,11 +106,37 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             </div>
 
             <div className="p-5 space-y-5 text-sm overflow-y-auto">
-              {/* Cloud Sync Section */}
+              {/* Local-First Storage Section */}
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+                  <HardDrive className="w-4 h-4 text-[var(--pri)]" />
+                  Local progress save (primary)
+                </div>
+
+                <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2.5">
+                  <p className="text-xs text-[var(--dim)] m-0 leading-relaxed">
+                    {window.desktopStorage?.isDiskBacked
+                      ? 'Your lessons, saved answers, coding streak, and sandbox code are saved automatically to your Mac on every step and always take priority over optional cloud backup.'
+                      : 'Your lessons, saved answers, coding streak, and sandbox code are saved automatically on this device and always take priority over optional cloud backup.'}
+                  </p>
+                  {window.desktopStorage?.isDiskBacked && (
+                    <button
+                      type="button"
+                      onClick={() => void window.desktopStorage?.revealInFinder()}
+                      className="btn-flat text-xs py-1.5 px-3"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      Show Save File in Finder
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional Cloud Backup Section */}
+              <div className="space-y-2.5 pt-3.5 border-t border-[var(--line-subtle)]">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
                   <Cloud className="w-4 h-4 text-[var(--green)]" />
-                  Cloud progress sync
+                  Optional cloud backup
                 </div>
 
                 {user ? (
@@ -120,10 +146,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                       <div>{user.email}</div>
                       <div className="text-[var(--green-dark)] font-medium pt-0.5">
                         {syncStatus === 'syncing'
-                          ? 'Syncing to Cloud Firestore...'
+                          ? 'Backing up local progress to Cloud Firestore...'
                           : syncStatus === 'error'
-                            ? syncMessage || 'Sync error — saved locally'
-                            : 'Synced with Cloud Firestore'}
+                            ? syncMessage || 'Cloud backup paused — saved locally'
+                            : 'Backed up to Cloud Firestore (local save prioritized)'}
                       </div>
                     </div>
                     <button
@@ -138,7 +164,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 ) : (
                   <div className="rounded-xl p-4 bg-[var(--surface-2)] border border-[var(--line)] space-y-3">
                     <p className="text-xs text-[var(--dim)] m-0 leading-relaxed">
-                      Progress is currently saved locally in this browser. Sign in with Google to sync lessons, streak, and Sandbox drafts across devices.
+                      Sign in with Google only if you also want a secondary cloud copy across devices. Your local save remains the primary source of truth.
                     </p>
                     <button type="button" onClick={() => void handleSignIn()} className="btn-primary text-xs">
                       <LogIn className="w-3.5 h-3.5" />

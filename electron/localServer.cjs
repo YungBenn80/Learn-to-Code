@@ -128,14 +128,39 @@ async function startDesktopServer({ distDir }) {
     });
   }
 
-  const server = http.createServer(app);
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve());
-  });
+  const PREFERRED_PORTS = [45123, 45124, 45125, 45126, 45127, 45128, 45129, 45130, 45131, 45132, 0];
 
+  async function listenOnStablePort() {
+    let lastErr = null;
+    for (const candidatePort of PREFERRED_PORTS) {
+      const candidateServer = http.createServer(app);
+      try {
+        await new Promise((resolve, reject) => {
+          candidateServer.once('error', reject);
+          candidateServer.listen(candidatePort, '127.0.0.1', () => {
+            candidateServer.removeListener('error', reject);
+            resolve();
+          });
+        });
+        return candidateServer;
+      } catch (err) {
+        lastErr = err;
+        try {
+          candidateServer.close();
+        } catch {
+          // ignore close errors on failed bind
+        }
+        if (err && err.code !== 'EADDRINUSE' && err.code !== 'EACCES') {
+          throw err;
+        }
+      }
+    }
+    throw lastErr || new Error('Could not bind local desktop server port.');
+  }
+
+  const server = await listenOnStablePort();
   const address = server.address();
-  const port = typeof address === 'object' && address ? address.port : 3000;
+  const port = typeof address === 'object' && address ? address.port : 45123;
 
   return {
     port,

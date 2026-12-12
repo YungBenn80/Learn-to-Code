@@ -26,3 +26,14 @@ contextBridge.exposeInMainWorld('desktopUpdater', {
     return () => ipcRenderer.removeListener('desktop:open-settings', listener);
   },
 });
+
+contextBridge.exposeInMainWorld('desktopStorage', {
+  isDiskBacked: true,
+  readAllSync: () => ipcRenderer.sendSync('desktop:storage-read-all'),
+  setItemSync: (key, value) => ipcRenderer.sendSync('desktop:storage-set', { key, value }),
+  removeItemSync: (key) => ipcRenderer.sendSync('desktop:storage-remove', key),
+  flushSync: (snapshot) => ipcRenderer.sendSync('desktop:storage-flush', snapshot),
+  replaceAllSync: (snapshot) => ipcRenderer.sendSync('desktop:storage-replace', snapshot),
+  getStorageInfo: () => ipcRenderer.invoke('desktop:storage-info'),
+  revealInFinder: () => ipcRenderer.invoke('desktop:storage-reveal'),
+});

@@ -3,6 +3,7 @@ const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const path = require('path');
 const { startDesktopServer } = require('./localServer.cjs');
+const { createLocalProgressStore } = require('./localStore.cjs');
 
 const APP_NAME = 'Learn to Code';
 app.setName(APP_NAME);
@@ -10,6 +11,14 @@ app.setName(APP_NAME);
 let mainWindow = null;
 let localServer = null;
 let localOrigin = null;
+let progressStore = null;
+
+function getProgressStore() {
+  if (!progressStore) {
+    progressStore = createLocalProgressStore(app.getPath('userData'));
+  }
+  return progressStore;
+}
 let manualCheckInFlight = false;
 let lastUpdateState = {
   status: 'idle',
@@ -484,6 +493,65 @@ ipcMain.handle('desktop:open-releases-page', async () => {
   const url = `https://github.com/${repoInfo.owner}/${repoInfo.repo}/releases`;
   if (isSafeHttpsUrl(url)) {
     await shell.openExternal(url);
+  }
+});
+
+// Local-first atomic disk persistence IPC handlers (stored in macOS Application Support)
+ipcMain.on('desktop:storage-read-all', (event) => {
+  try {
+    event.returnValue = getProgressStore().readAll();
+  } catch {
+    event.returnValue = {};
+  }
+});
+
+ipcMain.on('desktop:storage-set', (event, { key, value } = {}) => {
+  try {
+    event.returnValue = getProgressStore().setKey(key, value);
+  } catch {
+    event.returnValue = false;
+  }
+});
+
+ipcMain.on('desktop:storage-remove', (event, key) => {
+  try {
+    event.returnValue = getProgressStore().removeKey(key);
+  } catch {
+    event.returnValue = false;
+  }
+});
+
+ipcMain.on('desktop:storage-flush', (event, snapshot) => {
+  try {
+    event.returnValue = getProgressStore().mergeAndFlush(snapshot);
+  } catch {
+    event.returnValue = false;
+  }
+});
+
+ipcMain.on('desktop:storage-replace', (event, snapshot) => {
+  try {
+    event.returnValue = getProgressStore().replaceAll(snapshot);
+  } catch {
+    event.returnValue = false;
+  }
+});
+
+ipcMain.handle('desktop:storage-info', () => {
+  const store = getProgressStore();
+  return {
+    filePath: store.storeFile,
+    dirPath: store.storeDir,
+  };
+});
+
+ipcMain.handle('desktop:storage-reveal', async () => {
+  const store = getProgressStore();
+  if (fs.existsSync(store.storeFile)) {
+    shell.showItemInFolder(store.storeFile);
+  } else {
+    fs.mkdirSync(store.storeDir, { recursive: true });
+    await shell.openPath(store.storeDir);
   }
 });
 
