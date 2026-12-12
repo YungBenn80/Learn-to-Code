@@ -1,6 +1,6 @@
 import type { Lesson } from '../../types/course';
 import { CELLS, CYCLE, FLOW, KV, STACK, TABLE, TRACE } from '../diagrams';
-import { F, P, Q, T, TN, TRY } from './helpers';
+import { A, F, P, Q, S, T, TRY } from './helpers';
 
 export const PYTHON_LESSONS: Lesson[] = [
   {
@@ -12,30 +12,54 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Code is a recipe for the computer',
-        'Python runs your instructions from top to bottom. Calling print() displays text or numbers in the output box below.',
+        'Python runs your instructions from top to bottom. Calling print() displays text or numbers in the output console.',
         'print("Hello, world!")\nprint(2 + 3)',
         FLOW(['Your code', 'Python runs it', 'Output box'], 1),
+      ),
+      Q(
+        'Which line displays a greeting in the console?',
+        ['print("Hello!")', 'show("Hello!")', 'echo "Hello!"', 'display("Hello!")'],
+        0,
+        'Python uses the built-in print() function to display output.',
       ),
       T(
         'Text needs quotes, numbers do not',
         'Wrap words in quotes like "Hi" so Python knows it is text (a string). Leave numbers bare so Python can calculate with them.',
-        'print("Total:", 10 + 5)',
+        'print("Total:", 10 + 5)\nprint("10 + 5")',
         KV([
           ['"Total:"', 'str (text)'],
           ['10 + 5', '15 (int)'],
+          ['"10 + 5"', '"10 + 5" (str)'],
         ]),
       ),
       Q(
-        'What does print(4 + 6) display?',
+        'What will this code output?',
         ['10', '4 + 6', '"10"', 'Nothing'],
         0,
         'Without quotes, Python calculates 4 + 6 first and prints the number 10.',
+        'print(4 + 6)',
+        'py',
+      ),
+      S(
+        'Tap the line that performs math instead of printing plain text.',
+        'print("Score:")\nprint("2 + 3")\nprint(2 + 3)\nprint("Done")',
+        2,
+        'Line 3 has no quotes around 2 + 3, so Python evaluates it and prints 5.',
+        'py',
+      ),
+      A(
+        'Assemble a valid line that prints the text "Hi!".',
+        ['print', '(', '"Hi!"', ')'],
+        ['show', 'Hi!'],
+        'Function calls use the name followed by parentheses, and text goes inside quotes.',
+        { joinWith: '', lang: 'py' },
       ),
       F(
         'Complete the line so it prints Welcome.',
         '___("Welcome")',
         'print',
         'print() is Python’s built-in function for displaying output.',
+        ['print', 'write', 'echo', 'input'],
       ),
       P(
         'Print the exact message: Ready to code!',
@@ -56,24 +80,59 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Variables are labeled boxes',
-        'Use = to put a value into a named variable. Later lines can read or update that name without retyping the value.',
-        'name = "Maya"\nscore = 10\nscore = score + 5\nprint(name, score)',
+        'Use = to store a value inside a named variable. Once stored, you can use that name anywhere instead of retyping the value.',
+        'name = "Maya"\nlevel = 1\nprint(name, level)',
         KV([
           ['name', '"Maya"'],
-          ['score', '15'],
+          ['level', '1'],
         ]),
       ),
       Q(
-        'After x = 3 and x = x + 4, what is x?',
+        'What does this code print?',
+        ['Maya', 'name', '"name"', 'Error'],
+        0,
+        'Passing name without quotes prints the value stored inside the variable.',
+        'name = "Maya"\nprint(name)',
+        'py',
+      ),
+      T(
+        'Updating a variable over time',
+        'Variables can change! Python evaluates the right side of = first, then saves the new result back into the box.',
+        'score = 10\nscore = score + 5\nprint(score)',
+        TRACE([
+          { code: 'score = 10', state: 'score → 10' },
+          { code: 'score = score + 5', state: '10 + 5 → score is now 15', active: true },
+          { code: 'print(score)', state: 'Outputs: 15' },
+        ]),
+      ),
+      Q(
+        'What will x hold after these two lines run?',
         ['7', '3', '4', '34'],
         0,
-        'Python evaluates the right side (3 + 4 = 7) and stores the new result in x.',
+        'Python computes 3 + 4 on the right side (7) and assigns the result back to x.',
+        'x = 3\nx = x + 4',
+        'py',
+      ),
+      S(
+        'Tap the line that updates an existing variable.',
+        'points = 20\nbonus = 5\npoints = points + bonus\nprint(points)',
+        2,
+        'Line 3 replaces the old value of points with points + bonus (25).',
+        'py',
+      ),
+      A(
+        'Build a line that creates a variable city with the value "Tokyo".',
+        ['city', '=', '"Tokyo"'],
+        ['==', 'var', 'Tokyo'],
+        'Put the variable name on the left, a single = in the middle, and the quoted string on the right.',
+        { joinWith: ' ', lang: 'py' },
       ),
       F(
         'Store 25 inside a variable named price.',
         'price ___ 25',
         '=',
         'A single = assigns a value to a variable name.',
+        ['=', '==', ':', '->'],
       ),
       P(
         'Create a variable city set to "Tokyo" and print it.',
@@ -94,9 +153,26 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Build your own mini-commands',
-        'A function starts with def, takes inputs (parameters), and hands back a result with return. You can call it as many times as you like.',
+        'A function groups steps under one name so you can reuse them. Start with def, name the function, put inputs in (), and end the header with a colon :',
         'def double(n):\n    return n * 2\n\nprint(double(6))\nprint(double(15))',
         FLOW(['Input: 6', 'def double(n)', 'Return: 12'], 1),
+      ),
+      Q(
+        'What does this code print?',
+        ['14', '7', 'double(7)', 'Nothing'],
+        0,
+        'Calling double(7) plugs 7 into n and returns 7 * 2, which is 14.',
+        'def double(n):\n    return n * 2\n\nprint(double(7))',
+        'py',
+      ),
+      T(
+        'return vs print()',
+        'print() only shows text on screen. return hands the actual computed value back to your program so you can store it in a variable or calculate with it.',
+        'def add_tax(price):\n    return price + 2\n\ntotal = add_tax(10)\nprint(total)',
+        KV([
+          ['print(x)', 'Shows on screen, gives back None'],
+          ['return x', 'Sends x back to caller'],
+        ]),
       ),
       Q(
         'What is the difference between print() and return inside a function?',
@@ -109,11 +185,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'print() only shows text on screen; return hands the actual value back to your program.',
       ),
+      S(
+        'Tap the line that sends the computed result back to the caller.',
+        'def square(n):\n    result = n * n\n    return result\n\nprint(square(5))',
+        2,
+        'Line 3 uses return to hand result back to whoever called square(5).',
+        'py',
+      ),
+      A(
+        'Assemble the function header for triple(n).',
+        ['def', 'triple', '(n)', ':'],
+        ['function', 'return', ';'],
+        'Python function headers follow the pattern: def name(parameters):',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Use the keyword that starts a function definition.',
         '___ greet(name):\n    return "Hi " + name',
         'def',
         'Python defines functions with the def keyword.',
+        ['def', 'fn', 'function', 'func'],
       ),
       P(
         'Write a function triple(n) that returns n multiplied by 3.',
@@ -134,9 +225,30 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Choosing paths with if / else',
-        'Use ==, >, <, >= to ask a True/False question. Indented lines under if only run when the condition is True.',
+        'Use ==, >, <, >= to ask a True/False question. Indented lines under if only run when the condition is True; otherwise Python runs else.',
         'temp = 28\nif temp >= 25:\n    print("Warm")\nelse:\n    print("Cool")',
         FLOW(['temp >= 25?', 'True -> Warm', 'False -> Cool'], 0),
+      ),
+      Q(
+        'What will this snippet print?',
+        ['Cool', 'Warm', 'True', 'Nothing'],
+        0,
+        '18 >= 25 is False, so Python skips the if block and runs the else branch.',
+        'temp = 18\nif temp >= 25:\n    print("Warm")\nelse:\n    print("Cool")',
+        'py',
+      ),
+      T(
+        'Comparing values cleanly',
+        'Use double equals == to test equality and != for "not equal". A single = always assigns a variable — mixing them up is one of the most common beginner bugs!',
+        'status = "open"\nif status == "open":\n    print("Welcome in!")',
+        TABLE(
+          ['Operator', 'Meaning'],
+          [
+            ['==', 'Equal to'],
+            ['!=', 'Not equal to'],
+            ['>=', 'Greater than or equal'],
+          ],
+        ),
       ),
       Q(
         'Which operator checks whether two values are equal in Python?',
@@ -144,11 +256,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Single = assigns a variable; double == compares two values for equality.',
       ),
+      S(
+        'Tap the line that runs when age is 15.',
+        'if age >= 18:\n    return "adult"\nelse:\n    return "minor"',
+        3,
+        'Since 15 >= 18 is False, Python jumps into else and executes return "minor".',
+        'py',
+      ),
+      A(
+        'Assemble the condition that checks whether age is 18 or older.',
+        ['if', 'age', '>=', '18', ':'],
+        ['==', 'else', '=>'],
+        'Start with if, compare age >= 18, and end the header with a colon :.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Finish the condition so scores of 60 or higher pass.',
         'if score ___ 60:\n    result = "pass"',
         '>=',
         '>= means greater than or equal to.',
+        ['>=', '>', '==', '<='],
       ),
       P(
         'Write check_age(age) that returns "adult" if age >= 18, otherwise "minor".',
@@ -169,7 +296,7 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'and, or, and not',
-        'and requires both sides to be True. or succeeds if at least one side is True. not flips True to False and vice versa.',
+        'and requires both sides to be True. or succeeds if at least one side is True. not flips True to False and False to True.',
         'has_ticket = True\nage = 16\nprint(has_ticket and age >= 13)\nprint(not has_ticket)',
         TABLE(
           ['Expression', 'Result'],
@@ -179,6 +306,14 @@ export const PYTHON_LESSONS: Lesson[] = [
             ['not False', 'True'],
           ],
         ),
+      ),
+      Q(
+        'What does this code print?',
+        ['False', 'True', 'Error', '12'],
+        0,
+        'has_ticket is True, but age >= 13 is False — and requires BOTH sides to be True.',
+        'has_ticket = True\nage = 12\nprint(has_ticket and age >= 13)',
+        'py',
       ),
       Q(
         'When is (is_member or has_coupon) True?',
@@ -191,11 +326,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'or returns True whenever at least one condition is True.',
       ),
+      S(
+        'Tap the line that flips a boolean value from False to True.',
+        'is_banned = False\nhas_pass = True\ncan_post = not is_banned\nprint(can_post)',
+        2,
+        'not is_banned evaluates to True because is_banned is False.',
+        'py',
+      ),
+      A(
+        'Assemble the return line that checks BOTH has_pass and age >= 18.',
+        ['return', 'has_pass', 'and', 'age >= 18'],
+        ['or', 'not', 'if'],
+        'Combine both boolean expressions with and right after return.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Require BOTH logged_in and is_active to be True.',
         'if logged_in ___ is_active:\n    print("Allowed")',
         'and',
         'Use and when every condition must hold.',
+        ['and', 'or', 'not', '&&'],
       ),
       P(
         'Write can_enter(has_pass, age) returning True only if has_pass is True and age >= 18.',
@@ -216,8 +366,8 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Lists hold ordered collections',
-        'Square brackets create a list. A for loop visits every item one by one so you never repeat yourself.',
-        'fruits = ["apple", "pear", "plum"]\nfor f in fruits:\n    print("Eat:", f)',
+        'Square brackets [] create a list of values. Every item gets a numbered slot starting at index 0.',
+        'fruits = ["apple", "pear", "plum"]\nprint(fruits[0])\nprint(fruits[2])',
         CELLS(['"apple"', '"pear"', '"plum"'], 0, 0),
       ),
       Q(
@@ -226,11 +376,37 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Python lists are zero-indexed, so fruits[0] is the first item.',
       ),
+      T(
+        'Visiting every item with a for loop',
+        'A for loop pulls one item at a time out of a list and runs the indented body for each one — perfect for summing totals or transforming data.',
+        'nums = [2, 5, 8]\ntotal = 0\nfor n in nums:\n    total += n\nprint(total)',
+        TRACE([
+          { code: 'total = 0', state: 'total → 0' },
+          { code: 'for n in [2, 5, 8]:', state: 'n=2 → 2, n=5 → 7, n=8 → 15', active: true },
+          { code: 'print(total)', state: 'Outputs: 15' },
+        ]),
+      ),
+      Q(
+        'How many times does print(f) run in this loop?',
+        ['3 times', '1 time', '2 times', '4 times'],
+        0,
+        'The list has 3 elements, so the loop body runs once for each element.',
+        'fruits = ["apple", "pear", "plum"]\nfor f in fruits:\n    print(f)',
+        'py',
+      ),
+      A(
+        'Assemble the loop header that visits each number n in nums.',
+        ['for', 'n', 'in', 'nums', ':'],
+        ['while', 'of', 'range'],
+        'Python for loops read like English: for item in collection:.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Loop through each item in the nums list.',
         '___ n in nums:\n    total += n',
         'for',
         'for item in collection repeats the indented body for each element.',
+        ['for', 'while', 'loop', 'each'],
       ),
       P(
         'Write total_of(nums) that returns the sum of all numbers in nums using a loop.',
@@ -250,10 +426,10 @@ export const PYTHON_LESSONS: Lesson[] = [
     goal: 'Repeat a set number of times with range() or until a condition stops with while.',
     steps: [
       T(
-        'Counting with range() and while',
-        'range(3) produces 0, 1, 2 (stopping before 3). A while loop keeps going as long as its condition stays True — always update the counter so it stops!',
+        'Counting with range()',
+        'range(3) produces 0, 1, 2 (stopping right before 3). Pass two numbers like range(1, 4) to start at 1 and stop before 4.',
         'for i in range(3):\n    print("Step", i)',
-        CYCLE(['Check condition', 'Run body', 'Update counter', 'Repeat until False']),
+        CELLS(['0', '1', '2'], 0, 2),
       ),
       Q(
         'What numbers does list(range(1, 4)) produce?',
@@ -261,11 +437,32 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'range(start, stop) includes start and stops right before stop.',
       ),
+      T(
+        'Repeating with while',
+        'A while loop keeps running as long as its condition stays True. Always update your counter inside the loop so it eventually becomes False and stops!',
+        'count = 3\nwhile count > 0:\n    print(count)\n    count -= 1',
+        CYCLE(['Check condition', 'Run body', 'Update counter', 'Repeat until False']),
+      ),
+      S(
+        'Tap the line that prevents this while loop from running forever.',
+        'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1',
+        3,
+        'Subtracting 1 from n on line 4 ensures n eventually reaches 0 so n > 0 becomes False.',
+        'py',
+      ),
+      A(
+        'Assemble a while loop header that keeps running while n is above 0.',
+        ['while', 'n', '>', '0', ':'],
+        ['for', '<', 'in'],
+        'A while loop tests a condition before every pass and ends with a colon.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Keep looping while count is greater than 0.',
         '___ count > 0:\n    count -= 1',
         'while',
         'while repeats until its condition becomes False.',
+        ['while', 'for', 'if', 'until'],
       ),
       P(
         'Write countdown(n) that returns a list from n down to 1 (e.g. countdown(3) -> [3, 2, 1]).',
@@ -285,9 +482,9 @@ export const PYTHON_LESSONS: Lesson[] = [
     goal: 'Clean, split, and format strings with f-strings and string methods.',
     steps: [
       T(
-        'String helpers and f-strings',
-        'Strings come with built-in methods like .strip(), .lower(), .upper(), and .split(). Prefix a string with f to insert variables cleanly inside {braces}.',
-        'raw = "  Ada  "\nclean = raw.strip().upper()\nprint(f"Hello, {clean}!")',
+        'String helpers and chaining',
+        'Strings include built-in methods like .strip(), .lower(), .upper(), and .replace(). You can chain them left to right to clean messy input.',
+        'raw = "  Ada  "\nclean = raw.strip().upper()\nprint(clean)',
         FLOW(['"  Ada  "', '.strip()', '.upper()', '"ADA"'], 3),
       ),
       Q(
@@ -296,11 +493,36 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         '.strip() removes leading and trailing spaces without changing letters.',
       ),
+      T(
+        'Inserting variables with f-strings',
+        'Put the letter f directly before the opening quote, then wrap any variable or expression inside {curly braces}.',
+        'name = "Kai"\nscore = 98\nprint(f"{name} scored {score}!")',
+        KV([
+          ['{name}', '"Kai"'],
+          ['{score}', '98'],
+        ]),
+      ),
+      Q(
+        'What will this code print?',
+        ['Hi Ada', 'Hi {user}', 'f"Hi Ada"', 'Error'],
+        0,
+        'The f-string evaluates {user} and inserts "Ada" into the text.',
+        'user = "Ada"\nprint(f"Hi {user}")',
+        'py',
+      ),
+      A(
+        'Assemble an expression that strips spaces and lowercases text.',
+        ['text', '.strip()', '.lower()'],
+        ['.trim()', 'lower(text)'],
+        'Methods chain directly onto text with dots: text.strip().lower().',
+        { joinWith: '', lang: 'py' },
+      ),
       F(
         'Insert the variable name into an f-string.',
         'msg = ___"Hi {name}"',
         'f',
         'Adding f before the opening quote tells Python to evaluate {name}.',
+        ['f', 's', 'r', '$'],
       ),
       P(
         'Write clean_tag(text) that strips spaces, lowercases text, and replaces spaces with "-".',
@@ -331,11 +553,27 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Negative indexes count backward from the end of the list.',
       ),
+      Q(
+        'What does this snippet output?',
+        ['3 True', '2 True', '3 False', '2 False'],
+        0,
+        'After appending "test", tasks has 3 items and "code" is inside tasks.',
+        'tasks = ["read", "code"]\ntasks.append("test")\nprint(len(tasks), "code" in tasks)',
+        'py',
+      ),
+      A(
+        'Assemble the guard that checks whether value is NOT already in items.',
+        ['if', 'value', 'not in', 'items', ':'],
+        ['in', '!=', 'has'],
+        'Python lets you write membership negation cleanly with not in.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Add "deploy" to the end of the steps list.',
         'steps.___("deploy")',
         'append',
         '.append() adds a single element to the end of a list.',
+        ['append', 'push', 'add', 'insert'],
       ),
       P(
         'Write add_unique(items, value) that appends value only if it is not already in items, then returns items.',
@@ -356,7 +594,7 @@ export const PYTHON_LESSONS: Lesson[] = [
     steps: [
       T(
         'Slices and sorted()',
-        'items[start:stop] grabs a new sub-list. sorted(items) returns a fresh sorted copy, whereas items.sort() changes the original list in place.',
+        'items[start:stop] grabs a new sub-list without touching the original. sorted(items) returns a fresh sorted copy, whereas items.sort() mutates the list in place.',
         'nums = [9, 2, 7, 4]\nprint(sorted(nums))\nprint(nums[:2])',
         CELLS(['9', '2', '7', '4'], 0, 1),
       ),
@@ -366,11 +604,27 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'sorted(nums) builds and returns a new sorted list without mutating nums.',
       ),
+      Q(
+        'What does nums[:2] return here?',
+        ['[9, 2]', '[9, 2, 7]', '[2, 7]', '[7, 4]'],
+        0,
+        '[:2] starts at index 0 and stops right before index 2.',
+        'nums = [9, 2, 7, 4]\nprint(nums[:2])',
+        'py',
+      ),
+      A(
+        'Assemble a call that sorts nums from largest to smallest.',
+        ['sorted', '(', 'nums, reverse=True', ')'],
+        ['sort', 'desc=True'],
+        'Pass reverse=True to sorted() to get descending order without mutating nums.',
+        { joinWith: '', lang: 'py' },
+      ),
       F(
         'Slice the first 3 items of scores.',
         'top3 = scores[___]',
         [':3', '0:3'],
         'scores[:3] takes indices 0, 1, and 2.',
+        [':3', '1:3', '3:', ':2'],
       ),
       P(
         'Write top_two(nums) returning the two largest numbers in descending order.',
@@ -396,16 +650,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         FLOW(['[1, 2, 3, 4]', 'if n % 2 == 0', 'n * 10', '[20, 40]'], 2),
       ),
       Q(
-        'What does [x + 1 for x in [10, 20]] produce?',
+        'What does this list comprehension produce?',
         ['[11, 21]', '[10, 20, 1]', '32', '[1, 1]'],
         0,
         'It evaluates x + 1 for every element in [10, 20].',
+        'result = [x + 1 for x in [10, 20]]',
+        'py',
+      ),
+      A(
+        'Assemble a comprehension that doubles every number n in nums.',
+        ['[', 'n * 2', 'for n in nums', ']'],
+        ['while n in nums', '(', ')'],
+        'Put the output expression first, then the for clause, all inside square brackets.',
+        { joinWith: ' ', lang: 'py' },
       ),
       F(
         'Keep only positive numbers using a comprehension.',
         'pos = [n for n in nums ___ n > 0]',
         'if',
         'An optional if clause at the end filters which items are kept.',
+        ['if', 'where', 'filter', 'when'],
       ),
       P(
         'Write squares_of_odds(nums) returning squares of only the odd numbers in nums.',
@@ -445,11 +709,27 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Indexing a missing key raises KeyError, while .get() safely returns your fallback.',
       ),
+      Q(
+        'What does this code print?',
+        ['0', 'KeyError', 'None', '"points"'],
+        0,
+        '"points" is not in player, so .get("points", 0) returns the default 0.',
+        'player = {"name": "Ada"}\nprint(player.get("points", 0))',
+        'py',
+      ),
+      A(
+        'Assemble the line that increments a word counter safely.',
+        ['counts[w]', '=', 'counts.get(w, 0)', '+ 1'],
+        ['counts[w]', 'counts.find(w)'],
+        'counts.get(w, 0) starts new words at 0 before adding 1.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Safely read "points" from player with a default of 0.',
         'pts = player.___("points", 0)',
         'get',
         '.get(key, fallback) prevents KeyError on missing keys.',
+        ['get', 'find', 'fetch', 'read'],
       ),
       P(
         'Write count_words(words) returning a dict of how many times each word appears.',
@@ -485,11 +765,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Catching specific exceptions handles expected issues without masking unexpected bugs.',
       ),
+      S(
+        'Tap the line that runs when safe_int("abc") is called.',
+        'def safe_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return None',
+        4,
+        'int("abc") raises ValueError, jumping to the except block and returning None.',
+        'py',
+      ),
+      A(
+        'Assemble the except header that catches division by zero.',
+        ['except', 'ZeroDivisionError', ':'],
+        ['catch', 'ValueError', ';'],
+        'Python uses except ErrorType: to handle a specific exception.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Catch a division-by-zero error.',
         'try:\n    ans = a / b\n___ ZeroDivisionError:\n    ans = 0',
         'except',
         'except names the exception type to recover from.',
+        ['except', 'catch', 'rescue', 'handle'],
       ),
       P(
         'Write safe_divide(a, b) returning a / b, or 0 if b is 0 (handle ZeroDivisionError).',
@@ -524,11 +819,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Valid syntax that computes the wrong answer is a logic bug.',
       ),
+      S(
+        'Tap the line causing max_num([-5, -2, -9]) to wrongly return 0.',
+        'def max_num(nums):\n    best = 0\n    for n in nums:\n        if n > best:\n            best = n\n    return best',
+        1,
+        'Starting best = 0 beats every negative number! Initialize best = nums[0] instead.',
+        'py',
+      ),
+      A(
+        'Assemble the fixed starting line for max_num(nums).',
+        ['best', '=', 'nums[0]'],
+        ['0', 'nums[1]', '=='],
+        'Initializing best to the first element nums[0] works for both positive and negative numbers.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Fix the off-by-one bug so range counts 1 through 5 inclusive.',
         'nums = list(range(1, ___))',
         '6',
         'Because range stops before the second number, pass 6 to include 5.',
+        ['6', '5', '4', '7'],
       ),
       P(
         'Fix the bug in max_num(nums) so it works even when all numbers are negative.',
@@ -567,11 +877,26 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'self points to that individual object so each instance keeps its own data.',
       ),
+      S(
+        'Tap the line that updates the object’s own attribute.',
+        'class Counter:\n    def __init__(self):\n        self.value = 0\n    def inc(self):\n        self.value += 1',
+        4,
+        'self.value += 1 increments the value attribute belonging to this Counter instance.',
+        'py',
+      ),
+      A(
+        'Assemble the method header for add(self, amount).',
+        ['def', 'add', '(self, amount)', ':'],
+        ['class', '(amount)', 'this'],
+        'Every instance method receives self as its first parameter.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Name the special method Python calls when creating a new object.',
         'class Pet:\n    def ___(self, name):\n        self.name = name',
         '__init__',
         '__init__ initializes attributes on a newly created instance.',
+        ['__init__', 'constructor', 'init', 'new'],
       ),
       P(
         'Create class Wallet with __init__(self, balance) and method add(self, amount) that increases self.balance.',
@@ -607,11 +932,19 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'The context manager always cleans up and closes the file handle safely.',
       ),
+      A(
+        'Assemble a context manager line that opens path for writing as f.',
+        ['with', 'open(path, "w")', 'as', 'f', ':'],
+        ['read', 'open(path, "r")', 'for'],
+        'with open(path, "w") as f: opens the file in write mode and binds it to f.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Open notes.txt in read mode.',
         'with open("notes.txt", "___") as f:\n    text = f.read()',
         'r',
         '"r" opens a file for reading.',
+        ['r', 'w', 'a', 'x'],
       ),
       P(
         'Write save_and_read(path, msg) that writes msg to path, then reads and returns the content.',
@@ -647,11 +980,19 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Calendar rules (28/30/31 days, leap years) are error-prone to write by hand.',
       ),
+      A(
+        'Assemble the expression that adds n days to a date d.',
+        ['d', '+', 'timedelta(days=n)'],
+        ['days(n)', 'add(n)'],
+        'Adding timedelta(days=n) shifts calendar dates accurately across month boundaries.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Format a date as YYYY-MM-DD using strftime.',
         'label = d.strftime("%Y-%m-___")',
         '%d',
         '%Y is 4-digit year, %m is month, and %d is 2-digit day.',
+        ['%d', '%D', '%j', 'dd'],
       ),
       P(
         'Write add_days(iso_str, n) that parses an ISO date string like "2026-01-28", adds n days, and returns the new ISO string.',
@@ -682,11 +1023,19 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'Importing a specific name binds sqrt directly into your file.',
       ),
+      A(
+        'Assemble a statement that imports only sqrt from the math module.',
+        ['from', 'math', 'import', 'sqrt'],
+        ['include', 'require', 'as'],
+        'Use from <module> import <name> to bring one function directly into scope.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Import Python’s built-in json module.',
         '___ json\ndata = json.loads(\'{"ok": true}\')',
         'import',
         'import loads a module so you can call its functions.',
+        ['import', 'require', 'include', 'from'],
       ),
       P(
         'Import math and write circle_ceil(r) returning math.ceil(math.pi * r * r).',
@@ -717,11 +1066,19 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         'TestCase subclasses use self.assertEqual(actual, expected).',
       ),
+      A(
+        'Assemble the palindrome check comparing clean against its reversed copy.',
+        ['return', 'clean', '==', 'clean[::-1]'],
+        ['=', 'clean.reverse()', '!='],
+        'Slicing with [::-1] builds a reversed string so == tests whether it reads the same backwards.',
+        { joinWith: ' ', lang: 'py' },
+      ),
       F(
         'Complete the assertion checking that add(2, 3) equals 5.',
         'self.___(add(2, 3), 5)',
         'assertEqual',
         'assertEqual fails the test immediately if the two values differ.',
+        ['assertEqual', 'expect', 'checkEqual', 'assertTrue'],
       ),
       P(
         'Implement is_palindrome(s) ignoring case and spaces so the unittest suite passes.',
@@ -746,20 +1103,6 @@ export const PYTHON_LESSONS: Lesson[] = [
         'reqs = ["flask==3.0.0", "pytest==8.0.0"]\nprint(len(reqs), "pinned dependencies")',
         STACK(['Project A (.venv -> Flask 3.0)', 'Project B (.venv -> Django 5.0)', 'System Python (kept clean)']),
       ),
-      TRY(
-        'Try creating and activating a virtual environment on your PC (or click Skip if you just want to continue).',
-        [
-          'python -m venv .venv',
-          '.venv\\Scripts\\activate',
-          'pip install flask',
-          'pip freeze > requirements.txt',
-        ],
-        [
-          'Created a .venv folder in a practice directory',
-          'Saw (.venv) appear in the terminal prompt',
-          'Know that .venv belongs in .gitignore (never committed to Git)',
-        ],
-      ),
       Q(
         'Why should you list packages in requirements.txt instead of committing .venv to Git?',
         [
@@ -771,11 +1114,33 @@ export const PYTHON_LESSONS: Lesson[] = [
         0,
         '.venv holds thousands of OS-specific files; requirements.txt cleanly records what to install.',
       ),
+      A(
+        'Assemble the command that creates a local virtual environment named .venv.',
+        ['python', '-m', 'venv', '.venv'],
+        ['pip', 'install', 'init'],
+        'python -m venv .venv invokes Python’s built-in venv module to isolate dependencies.',
+        { joinWith: ' ', lang: 'none' },
+      ),
+      TRY(
+        'Try creating and activating a virtual environment on your machine (or click Skip if you want to continue).',
+        [
+          'python -m venv .venv',
+          'source .venv/bin/activate',
+          'pip install flask',
+          'pip freeze > requirements.txt',
+        ],
+        [
+          'Created a .venv folder in a practice directory',
+          'Saw (.venv) appear in the terminal prompt',
+          'Know that .venv belongs in .gitignore (never committed to Git)',
+        ],
+      ),
       F(
         'Install all packages listed in requirements.txt.',
         'pip install ___ requirements.txt',
         '-r',
         'The -r flag tells pip to read package names from a requirements file.',
+        ['-r', '-f', '-i', '--save'],
       ),
       P(
         'Write parse_reqs(lines) returning clean package names (before "==") ignoring blank or "#" comment lines.',

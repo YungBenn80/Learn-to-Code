@@ -40,6 +40,8 @@ export interface QuizStep {
   options: string[];
   correct: number;
   why: string;
+  code?: string;
+  lang?: 'py' | 'js' | 'html' | 'none';
 }
 
 export interface FillStep {
@@ -48,6 +50,33 @@ export interface FillStep {
   code: string; // contains ___
   answers: string[];
   why: string;
+  choices?: string[];
+}
+
+export interface AssembleStep {
+  t: 'assemble';
+  q: string;
+  /** Optional read-only context lines shown above the line being assembled */
+  context?: string;
+  /** Exact ordered code tokens that solve the exercise */
+  solution: string[];
+  /** Shuffled bank of selectable tokens (includes all solution tokens + distractors) */
+  tokens: string[];
+  /** Separator used to preview assembled code cleanly */
+  joinWith?: '' | ' ';
+  why: string;
+  lang?: 'py' | 'js' | 'html' | 'none';
+}
+
+export interface SpotStep {
+  t: 'spot';
+  q: string;
+  /** Multi-line code block where learners tap the target or buggy line */
+  code: string;
+  /** 0-based line index of the correct line */
+  correctLine: number;
+  why: string;
+  lang?: 'py' | 'js' | 'html' | 'none';
 }
 
 export interface PracticeStep {
@@ -80,6 +109,8 @@ export interface TryStep {
 export type LessonStep =
   | TeachStep
   | QuizStep
+  | AssembleStep
+  | SpotStep
   | FillStep
   | PracticeStep
   | WebStep

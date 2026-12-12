@@ -1808,6 +1808,16 @@ export function ReviewMode({ onGoToPaths, onOpenLesson }: ReviewModeProps) {
             {current.step.t === 'quiz' ? (
               <>
                 <h2 className="text-lg font-bold text-[var(--ink)] tracking-tight">{current.step.q}</h2>
+                {current.step.code && (
+                  <div className="rounded-xl border border-[var(--code-border)] bg-[var(--code-bg)] overflow-hidden">
+                    <div className="px-3.5 py-2 bg-[var(--surface-2)] border-b border-[var(--line-subtle)] text-[11px] font-code text-[var(--muted)]">
+                      Code snippet
+                    </div>
+                    <pre className="p-4 text-[13px] overflow-x-auto text-[var(--ink)] leading-relaxed m-0">
+                      <code>{current.step.code}</code>
+                    </pre>
+                  </div>
+                )}
                 <div className="space-y-2.5">
                   {(current.shuffledOrder || []).map((origIdx, dispIdx) => {
                     const text = current.step.t === 'quiz' ? current.step.options[origIdx] : '';
@@ -1905,13 +1915,35 @@ export function ReviewMode({ onGoToPaths, onOpenLesson }: ReviewModeProps) {
                     </code>
                   </pre>
                 </div>
+                {current.step.choices && current.step.choices.length >= 2 && (
+                  <div className="flex flex-wrap gap-2">
+                    {current.step.choices.map((choice, cIdx) => {
+                      const active = fillVal.trim() === choice;
+                      return (
+                        <button
+                          key={`${cIdx}-${choice}`}
+                          type="button"
+                          disabled={answered}
+                          onClick={() => setFillVal(choice)}
+                          className={`px-3 py-2 rounded-lg border font-code text-xs font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--pri-soft)] border-[var(--pri)] text-[var(--pri-text)]'
+                              : 'bg-[var(--surface)] border-[var(--line-strong)] text-[var(--ink)] hover:border-[var(--pri)] hover:bg-[var(--surface-hover)]'
+                          }`}
+                        >
+                          {choice}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <form onSubmit={handleCheckFill} className="flex flex-col sm:flex-row gap-3">
                   <input
                     type="text"
                     value={fillVal}
                     disabled={answered}
                     onChange={(e) => setFillVal(e.target.value)}
-                    placeholder="Type the blank or the full line"
+                    placeholder="Tap a block above or type the missing piece"
                     className="flex-1 px-3.5 py-2.5 rounded-lg border border-[var(--line)] focus:border-[var(--sky)] focus:outline-none font-code text-sm bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--muted)]"
                   />
                   <button type="submit" disabled={answered || !fillVal.trim()} className="btn-primary text-sm">

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  Blocks,
   Bookmark,
   BookOpen,
   Check,
@@ -13,6 +14,7 @@ import {
   Flame,
   HelpCircle,
   Lightbulb,
+  MousePointerClick,
   PenLine,
   Play,
   RotateCcw,
@@ -20,15 +22,52 @@ import {
   Sparkles,
   Terminal,
   Trophy,
-  XCircle,
 } from 'lucide-react';
 import { COURSE_MAP } from '../data/curriculumMeta';
 import { LESSONS_BY_COURSE } from '../data/lessons';
 import { useProgress } from '../context/ProgressContext';
 import { isPythonWarm, runCode } from '../lib/codeRunner';
 import { saveLastActivity } from '../lib/lastActivity';
-import type { Lesson, LessonStep, StepAnswer } from '../types/course';
+import type { AssembleStep, Lesson, LessonStep, StepAnswer } from '../types/course';
 import { InteractiveVisual } from './InteractiveVisual';
+import { AssembleExercise } from './lesson/AssembleExercise';
+import { FillExercise } from './lesson/FillExercise';
+import { QuizExercise } from './lesson/QuizExercise';
+import { SpotLineExercise } from './lesson/SpotLineExercise';
+
+function mapSolutionToTokenIndices(step: AssembleStep): number[] {
+  const used = new Set<number>();
+  const indices: number[] = [];
+  for (const solTok of step.solution) {
+    const idx = step.tokens.findIndex((t, i) => !used.has(i) && t === solTok);
+    if (idx >= 0) {
+      used.add(idx);
+      indices.push(idx);
+    }
+  }
+  return indices;
+}
+
+function getMimoPhaseLabel(step: LessonStep): string {
+  switch (step.t) {
+    case 'teach':
+      return 'Learn';
+    case 'quiz':
+      return 'Check';
+    case 'spot':
+      return 'Inspect';
+    case 'assemble':
+      return 'Build';
+    case 'fill':
+      return 'Fill';
+    case 'practice':
+      return 'Code';
+    case 'web':
+      return 'HTML/CSS';
+    case 'try':
+      return 'Try';
+  }
+}
 
 export interface ActiveTutorContext {
   lessonTitle?: string;
@@ -108,6 +147,10 @@ export function LessonPlayer({
 
   // Per-step interactive state
   const [selectedQuiz, setSelectedQuiz] = useState<number | null>(null);
+  const [selectedSpotLine, setSelectedSpotLine] = useState<number | null>(null);
+  const [assembleIndices, setAssembleIndices] = useState<number[]>([]);
+  const [assembleStatus, setAssembleStatus] = useState<'idle' | 'ok' | 'err'>('idle');
+  const [assembleMsg, setAssembleMsg] = useState('');
   const [fillInput, setFillInput] = useState('');
   const [fillFeedback, setFillFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [codeValue, setCodeValue] = useState('');
@@ -169,6 +212,18 @@ export function LessonPlayer({
 
     if (step.t === 'quiz') {
       setSelectedQuiz(ans?.ok || completedFallback ? step.correct : null);
+    } else if (step.t === 'spot') {
+      setSelectedSpotLine(ans?.ok || completedFallback ? step.correctLine : null);
+    } else if (step.t === 'assemble') {
+      if (ans?.ok || completedFallback) {
+        setAssembleIndices(mapSolutionToTokenIndices(step));
+        setAssembleStatus('ok');
+        setAssembleMsg(step.why);
+      } else {
+        setAssembleIndices([]);
+        setAssembleStatus('idle');
+        setAssembleMsg('');
+      }
     } else if (step.t === 'fill') {
       setFillInput(ans?.value || (completedFallback ? step.answers[0] || '' : ''));
       setFillFeedback(ans?.ok || completedFallback ? { ok: true, msg: step.why } : null);
@@ -190,21 +245,38 @@ export function LessonPlayer({
       step.t === 'teach'
         ? `${step.title}: ${step.text}`
         : step.t === 'quiz'
-          ? step.q
-          : step.t === 'fill'
+          ? step.code
             ? `${step.q}\n${step.code}`
-            : step.text;
+            : step.q
+          : step.t === 'spot'
+            ? `${step.q}\n${step.code}`
+            : step.t === 'assemble'
+              ? `${step.q}\nBlocks: ${step.tokens.join(' | ')}`
+              : step.t === 'fill'
+                ? `${step.q}\n${step.code}`
+                : step.text;
+
+    const currentUserCode =
+      step.t === 'practice' || step.t === 'web' || step.t === 'teach'
+        ? codeValue
+        : step.t === 'assemble'
+          ? assembleIndices.map((i) => step.tokens[i]).join(step.joinWith ?? ' ')
+          : step.t === 'spot'
+            ? selectedSpotLine !== null
+              ? `Line ${selectedSpotLine + 1}`
+              : ''
+            : fillInput;
 
     onContextChange({
       lessonTitle: `${lesson.kind}: ${lesson.title}`,
       courseName: course.name,
       stepType: step.t,
       stepPrompt: promptText,
-      userCode: step.t === 'practice' || step.t === 'web' || step.t === 'teach' ? codeValue : fillInput,
+      userCode: currentUserCode,
       lastOutput: runOut,
       lastError: runErr,
     });
-  }, [codeValue, course.name, fillInput, lesson, onContextChange, runErr, runOut, step]);
+  }, [assembleIndices, codeValue, course.name, fillInput, lesson, onContextChange, runErr, runOut, selectedSpotLine, step]);
 
   const quizOrder = useMemo(() => {
     if (!step || step.t !== 'quiz') return [];
@@ -216,11 +288,13 @@ export function LessonPlayer({
     if (isAlreadyDone) return true;
     if (step.t === 'teach') return true;
     if (step.t === 'quiz') return selectedQuiz === step.correct || Boolean(savedAnswer?.ok);
+    if (step.t === 'spot') return selectedSpotLine === step.correctLine || Boolean(savedAnswer?.ok);
+    if (step.t === 'assemble') return assembleStatus === 'ok' || Boolean(savedAnswer?.ok);
     if (step.t === 'fill') return Boolean(fillFeedback?.ok) || Boolean(savedAnswer?.ok);
     if (step.t === 'practice' || step.t === 'web') return practiceStatus === 'pass' || Boolean(savedAnswer?.ok);
     if (step.t === 'try') return trySkipped || (tryChecks.length > 0 && tryChecks.every(Boolean)) || Boolean(savedAnswer?.ok);
     return false;
-  }, [fillFeedback?.ok, isAlreadyDone, practiceStatus, savedAnswer?.ok, selectedQuiz, step, tryChecks, trySkipped]);
+  }, [assembleStatus, fillFeedback?.ok, isAlreadyDone, practiceStatus, savedAnswer?.ok, selectedQuiz, selectedSpotLine, step, tryChecks, trySkipped]);
 
   const triggerReadyPulse = () => {
     setPulseNext(false);
@@ -238,10 +312,86 @@ export function LessonPlayer({
     }
   };
 
-  const handleFillCheck = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSpotPick = (lineIdx: number) => {
+    if (!step || step.t !== 'spot') return;
+    setSelectedSpotLine(lineIdx);
+    if (lineIdx === step.correctLine) {
+      saveStepProgress(lesson.id, stepIdx, { ok: true, value: String(lineIdx) });
+      triggerReadyPulse();
+    } else {
+      setShakeKey((k) => k + 1);
+    }
+  };
+
+  const handleAssembleAdd = (bankIdx: number) => {
+    if (!step || step.t !== 'assemble' || assembleStatus === 'ok') return;
+    setAssembleIndices((prev) => (prev.includes(bankIdx) ? prev : [...prev, bankIdx]));
+    if (assembleStatus === 'err') {
+      setAssembleStatus('idle');
+      setAssembleMsg('');
+    }
+  };
+
+  const handleAssembleRemoveAt = (slotIdx: number) => {
+    if (assembleStatus === 'ok') return;
+    setAssembleIndices((prev) => prev.filter((_, i) => i !== slotIdx));
+    if (assembleStatus === 'err') {
+      setAssembleStatus('idle');
+      setAssembleMsg('');
+    }
+  };
+
+  const handleAssembleUndo = () => {
+    if (assembleStatus === 'ok') return;
+    setAssembleIndices((prev) => prev.slice(0, -1));
+    if (assembleStatus === 'err') {
+      setAssembleStatus('idle');
+      setAssembleMsg('');
+    }
+  };
+
+  const handleAssembleClear = () => {
+    if (assembleStatus === 'ok') return;
+    setAssembleIndices([]);
+    setAssembleStatus('idle');
+    setAssembleMsg('');
+  };
+
+  const handleAssembleCheck = () => {
+    if (!step || step.t !== 'assemble') return;
+    const picked = assembleIndices.map((idx) => step.tokens[idx]);
+    const exactMatch =
+      picked.length === step.solution.length &&
+      picked.every((tok, idx) => tok === step.solution[idx]);
+
+    if (exactMatch) {
+      setAssembleStatus('ok');
+      setAssembleMsg(step.why);
+      saveStepProgress(lesson.id, stepIdx, {
+        ok: true,
+        value: picked.join(step.joinWith ?? ' '),
+      });
+      triggerReadyPulse();
+    } else {
+      setShakeKey((k) => k + 1);
+      setAssembleStatus('err');
+      const matchedPositions = picked.filter((tok, idx) => step.solution[idx] === tok).length;
+      if (picked.length !== step.solution.length) {
+        setAssembleMsg(
+          `This line needs ${step.solution.length} blocks (you placed ${picked.length}). Watch out for extra distractor blocks!`,
+        );
+      } else {
+        setAssembleMsg(
+          `${matchedPositions} of ${step.solution.length} blocks are in the right position — tap a block above to remove it and reorder.`,
+        );
+      }
+    }
+  };
+
+  const handleFillCheck = (overrideVal?: string) => {
     if (!step || step.t !== 'fill') return;
-    const typed = normalizeFill(fillInput);
+    const raw = overrideVal !== undefined ? overrideVal : fillInput;
+    const typed = normalizeFill(raw);
     const blankMatches = step.answers.some((a) => normalizeFill(a) === typed);
     const fullLineMatches = step.answers.some((a) => {
       const filledFull = step.code.replace('___', a);
@@ -250,13 +400,13 @@ export function LessonPlayer({
 
     if (blankMatches || fullLineMatches) {
       setFillFeedback({ ok: true, msg: step.why });
-      saveStepProgress(lesson.id, stepIdx, { ok: true, value: fillInput.trim() });
+      saveStepProgress(lesson.id, stepIdx, { ok: true, value: raw.trim() });
       triggerReadyPulse();
     } else {
       setShakeKey((k) => k + 1);
       setFillFeedback({
         ok: false,
-        msg: 'Not quite yet — check spelling, quotes, or capitalization and try again.',
+        msg: 'Not quite yet — check spelling, syntax, or try another block.',
       });
     }
   };
@@ -688,34 +838,62 @@ export function LessonPlayer({
           </div>
         </div>
 
-        {/* Visual Interactive Step Journey with smooth gliding active pill */}
+        {/* Mimo-style Segmented Step Progress Bar */}
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {lesson.steps.map((s, idx) => {
+            const doneStep =
+              isAlreadyDone ||
+              Boolean(savedRecord?.answers?.[String(idx)]?.ok) ||
+              (s.t === 'teach' && idx < stepIdx);
+            const activeStep = idx === stepIdx;
+            return (
+              <div
+                key={idx}
+                className="h-1.5 flex-1 rounded-full bg-[var(--surface-subtle)] overflow-hidden"
+              >
+                <motion.div
+                  initial={false}
+                  animate={{
+                    width: doneStep || activeStep ? '100%' : '0%',
+                  }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className={`h-full rounded-full ${
+                    doneStep && !activeStep
+                      ? 'bg-[var(--green)]'
+                      : activeStep
+                        ? 'bg-[var(--pri)]'
+                        : 'bg-transparent'
+                  }`}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Interactive Step Journey Rail */}
         <nav aria-label="Lesson steps" className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {lesson.steps.map((s, idx) => {
             const reached = isAlreadyDone || idx <= Math.max(stepIdx, savedRecord?.stepIndex || 0);
-            const answeredOk = Boolean(savedRecord?.answers?.[String(idx)]?.ok) || (s.t === 'teach' && idx < stepIdx);
+            const answeredOk =
+              Boolean(savedRecord?.answers?.[String(idx)]?.ok) ||
+              (s.t === 'teach' && idx < stepIdx) ||
+              isAlreadyDone;
             const isCurrent = idx === stepIdx;
             const StepIcon =
               s.t === 'teach'
                 ? BookOpen
                 : s.t === 'quiz'
                   ? HelpCircle
-                  : s.t === 'fill'
-                    ? PenLine
-                    : s.t === 'try'
-                      ? Terminal
-                      : Code2;
-            const label =
-              s.t === 'teach'
-                ? 'Concept'
-                : s.t === 'quiz'
-                  ? 'Quiz'
-                  : s.t === 'fill'
-                    ? 'Fill'
-                    : s.t === 'web'
-                      ? 'HTML/CSS'
-                      : s.t === 'try'
-                        ? 'Try'
-                        : 'Practice';
+                  : s.t === 'spot'
+                    ? MousePointerClick
+                    : s.t === 'assemble'
+                      ? Blocks
+                      : s.t === 'fill'
+                        ? PenLine
+                        : s.t === 'try'
+                          ? Terminal
+                          : Code2;
+            const label = getMimoPhaseLabel(s);
 
             return (
               <React.Fragment key={idx}>
@@ -767,7 +945,7 @@ export function LessonPlayer({
                 {idx < lesson.steps.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className={`h-px flex-1 min-w-3 transition-colors duration-300 ${
+                    className={`h-px flex-1 min-w-2 transition-colors duration-300 ${
                       answeredOk ? 'bg-[var(--green)]/60' : 'bg-[var(--line)]'
                     }`}
                   />
@@ -883,163 +1061,56 @@ export function LessonPlayer({
                 </>
               )}
 
-              {/* QUIZ STEP */}
+              {/* QUIZ STEP (Mimo Multiple Choice + Optional Code Preview) */}
               {step.t === 'quiz' && (
-                <>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold text-[var(--pri-text)]">Quick check</p>
-                    <h1 className="text-xl font-bold text-[var(--ink)] tracking-tight">{step.q}</h1>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {quizOrder.map((origIdx, displayIdx) => {
-                      const optText = step.options[origIdx];
-                      const picked = selectedQuiz === origIdx;
-                      const isCorrect = origIdx === step.correct;
-                      const showCorrect = picked && isCorrect;
-                      const showWrong = picked && !isCorrect;
-
-                      return (
-                        <motion.button
-                          key={`${origIdx}-${showWrong ? shakeKey : 0}`}
-                          type="button"
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            delay: displayIdx * 0.045,
-                            duration: 0.24,
-                            ease: [0.16, 1, 0.3, 1],
-                          }}
-                          whileHover={{ x: 3 }}
-                          whileTap={{ scale: 0.99 }}
-                          onClick={() => handleQuizPick(origIdx)}
-                          className={`w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                            showCorrect
-                              ? 'animate-success-glow bg-[var(--green-soft)] border-[var(--green)] text-[var(--green-dark)]'
-                              : showWrong
-                                ? 'animate-shake bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger)]'
-                                : 'bg-[var(--surface)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-hover)] text-[var(--ink)]'
-                          }`}
-                        >
-                          <span className="flex items-center gap-3">
-                            <span
-                              className={`w-6 h-6 rounded-md text-xs font-code font-semibold flex items-center justify-center shrink-0 transition-colors ${
-                                showCorrect
-                                  ? 'bg-[var(--green)] text-white'
-                                  : showWrong
-                                    ? 'bg-[var(--danger)] text-white'
-                                    : 'bg-[var(--surface-subtle)] text-[var(--dim)] border border-[var(--line)]'
-                              }`}
-                            >
-                              {String.fromCharCode(65 + displayIdx)}
-                            </span>
-                            <span>{optText}</span>
-                          </span>
-                          {showCorrect && (
-                            <motion.span
-                              initial={{ scale: 0.4, rotate: -15, opacity: 0 }}
-                              animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                              transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                              className="inline-flex shrink-0"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </motion.span>
-                          )}
-                          {showWrong && (
-                            <motion.span
-                              initial={{ scale: 0.5, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              transition={{ type: 'spring', stiffness: 480, damping: 22 }}
-                              className="inline-flex shrink-0"
-                            >
-                              <XCircle className="w-4 h-4" />
-                            </motion.span>
-                          )}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    {selectedQuiz !== null && (
-                      <motion.div
-                        key={`fb-${selectedQuiz}`}
-                        initial={{ opacity: 0, y: 8, scale: 0.985 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                        className={`rounded-xl p-4 text-sm leading-relaxed border ${
-                          selectedQuiz === step.correct
-                            ? 'bg-[var(--green-soft)] text-[var(--green-dark)] border-[var(--green)]/40'
-                            : 'bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/35'
-                        }`}
-                      >
-                        <strong className="block font-semibold mb-0.5">
-                          {selectedQuiz === step.correct ? 'Correct' : 'Not quite — try another option'}
-                        </strong>
-                        {selectedQuiz === step.correct
-                          ? step.why
-                          : 'Think carefully about what the code actually executes and try again.'}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </>
+                <QuizExercise
+                  step={step}
+                  quizOrder={quizOrder}
+                  selectedQuiz={selectedQuiz}
+                  shakeKey={shakeKey}
+                  onPick={handleQuizPick}
+                />
               )}
 
-              {/* FILL-IN-THE-BLANK STEP */}
+              {/* SPOT-THE-LINE STEP (Mimo Interactive Code Inspection) */}
+              {step.t === 'spot' && (
+                <SpotLineExercise
+                  step={step}
+                  selectedLine={selectedSpotLine}
+                  shakeKey={shakeKey}
+                  onPickLine={handleSpotPick}
+                />
+              )}
+
+              {/* TAP-TO-ASSEMBLE STEP (Mimo Code Block Builder) */}
+              {step.t === 'assemble' && (
+                <AssembleExercise
+                  step={step}
+                  selectedIndices={assembleIndices}
+                  status={assembleStatus}
+                  feedbackMsg={assembleMsg}
+                  shakeKey={shakeKey}
+                  onAddToken={handleAssembleAdd}
+                  onRemoveAt={handleAssembleRemoveAt}
+                  onUndo={handleAssembleUndo}
+                  onClear={handleAssembleClear}
+                  onCheck={handleAssembleCheck}
+                />
+              )}
+
+              {/* FILL-IN-THE-BLANK STEP (Mimo Tap-to-Fill Chips + Optional Typing) */}
               {step.t === 'fill' && (
-                <>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold text-[var(--pri-text)]">Fill in the blank</p>
-                    <h1 className="text-xl font-bold text-[var(--ink)] tracking-tight">{step.q}</h1>
-                  </div>
-
-                  <LiveFillCodePreview
-                    template={step.code}
-                    value={fillInput}
-                    status={fillFeedback ? (fillFeedback.ok ? 'ok' : 'err') : 'idle'}
-                  />
-
-                  <form
-                    onSubmit={handleFillCheck}
-                    className={`flex flex-col sm:flex-row gap-3 ${fillFeedback && !fillFeedback.ok ? 'animate-shake' : ''}`}
-                    key={`fill-form-${fillFeedback && !fillFeedback.ok ? shakeKey : 0}`}
-                  >
-                    <input
-                      type="text"
-                      value={fillInput}
-                      onChange={(e) => {
-                        setFillInput(e.target.value);
-                        if (fillFeedback && !fillFeedback.ok) setFillFeedback(null);
-                      }}
-                      placeholder="Type the missing piece (or the full completed line)"
-                      aria-label="Fill in the blank answer"
-                      className="flex-1 px-3.5 py-2.5 rounded-lg border border-[var(--line)] focus:border-[var(--sky)] focus:outline-none font-code text-sm bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--muted)]"
-                    />
-                    <button type="submit" className="btn-primary text-sm">
-                      Check answer
-                    </button>
-                  </form>
-
-                  <AnimatePresence>
-                    {fillFeedback && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className={`rounded-xl p-4 text-sm border ${
-                          fillFeedback.ok
-                            ? 'bg-[var(--green-soft)] text-[var(--green-dark)] border-[var(--green)]/40'
-                            : 'bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/35'
-                        }`}
-                      >
-                        <strong className="block font-semibold mb-0.5">
-                          {fillFeedback.ok ? 'Correct' : 'Try again'}
-                        </strong>
-                        {fillFeedback.msg}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </>
+                <FillExercise
+                  step={step}
+                  value={fillInput}
+                  feedback={fillFeedback}
+                  shakeKey={shakeKey}
+                  onChangeValue={(val) => {
+                    setFillInput(val);
+                    if (fillFeedback && !fillFeedback.ok) setFillFeedback(null);
+                  }}
+                  onCheck={handleFillCheck}
+                />
               )}
 
               {/* PRACTICE (PYTHON / JS) STEP */}
@@ -1581,56 +1652,6 @@ function SyntaxCelebrateBurst() {
           </motion.span>
         );
       })}
-    </div>
-  );
-}
-
-function LiveFillCodePreview({
-  template,
-  value,
-  status,
-}: {
-  template: string;
-  value: string;
-  status: 'idle' | 'ok' | 'err';
-}) {
-  const parts = template.split('___');
-  const displayVal = value.trim() ? value : '___';
-
-  return (
-    <div className="rounded-xl border border-[var(--code-border)] bg-[var(--code-bg)] overflow-hidden">
-      <div className="px-3.5 py-2 bg-[var(--surface-2)] border-b border-[var(--line-subtle)] flex items-center justify-between text-[11px] font-code text-[var(--muted)]">
-        <span>Live code slot</span>
-        <span>{value.trim() ? 'Previewing your input' : 'Waiting for missing piece'}</span>
-      </div>
-      <pre className="p-4 text-[13px] overflow-x-auto text-[var(--ink)] leading-relaxed m-0">
-        <code>
-          {parts.map((part, i) => (
-            <React.Fragment key={i}>
-              {part}
-              {i < parts.length - 1 && (
-                <motion.span
-                  key={`${status}-${displayVal}`}
-                  initial={{ scale: 0.92 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-                  className={`inline-block px-2 py-0.5 mx-0.5 rounded-md border font-semibold transition-colors ${
-                    status === 'ok'
-                      ? 'animate-success-glow bg-[var(--green-soft)] border-[var(--green)] text-[var(--green-dark)]'
-                      : status === 'err'
-                        ? 'bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger)]'
-                        : value.trim()
-                          ? 'bg-[var(--pri-soft)] border-[var(--pri)] text-[var(--pri-text)]'
-                          : 'bg-[var(--surface)] border-dashed border-[var(--sky)] text-[var(--sky-deep)] dark:text-[var(--sky)]'
-                  }`}
-                >
-                  {displayVal}
-                </motion.span>
-              )}
-            </React.Fragment>
-          ))}
-        </code>
-      </pre>
     </div>
   );
 }

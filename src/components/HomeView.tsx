@@ -1332,13 +1332,26 @@ interface LessonCardGridProps {
 }
 
 const STEP_TYPE_LABEL: Record<string, string> = {
-  teach: 'Visual concept',
-  quiz: 'Quiz',
-  fill: 'Fill-in',
-  practice: 'Live code',
+  teach: 'Explain concept',
+  quiz: 'Multiple choice',
+  spot: 'Tap-the-line inspect',
+  assemble: 'Tap-to-build code',
+  fill: 'Tap-to-fill blank',
+  practice: 'Write live code',
   web: 'Live HTML/CSS',
   try: 'Terminal try',
 };
+
+function summarizeLessonCadence(lesson: Lesson): string {
+  const hasDrills = lesson.steps.some((s) => s.t === 'assemble' || s.t === 'spot');
+  if (lesson.steps.some((s) => s.t === 'practice')) {
+    return hasDrills ? 'Explain · Drills · Live Code' : 'Explain · Quiz · Live Code';
+  }
+  if (lesson.steps.some((s) => s.t === 'web')) {
+    return hasDrills ? 'Explain · Drills · Live HTML' : 'Explain · Quiz · Live HTML';
+  }
+  return hasDrills ? 'Explain · Drills · Terminal' : 'Explain · Quiz · Terminal';
+}
 
 function LessonCardGrid({
   lessons,
@@ -1458,13 +1471,7 @@ function LessonCardGrid({
                   })}
                 </div>
                 <div className="flex items-center justify-between text-[10.5px] text-[var(--muted)] tabular-nums">
-                  <span>
-                    {lesson.steps.some((s) => s.t === 'practice')
-                      ? 'Visual + Quiz + Live Code'
-                      : lesson.steps.some((s) => s.t === 'web')
-                        ? 'Visual + Quiz + Live HTML'
-                        : 'Visual + Quiz + Terminal'}
-                  </span>
+                  <span>{summarizeLessonCadence(lesson)}</span>
                   {isLocked ? (
                     <span className="font-medium text-[var(--muted)]">Locked</span>
                   ) : isDone ? (

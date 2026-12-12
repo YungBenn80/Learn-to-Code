@@ -1,7 +1,7 @@
 {
   "name": "learn-to-code",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "An interactive, visual coding tutor for beginners to learn Python, JavaScript, Web basics, and AI supervision.",
   "main": "electron/main.cjs",
   "type": "module",
